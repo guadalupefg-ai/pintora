@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Diálogo con la Pintora Barroca</title>
+    <style>
+        body {
+            font-family: 'Georgia', serif;
+            background-image: url('images/lucia-de-los-alamos-bg.jpg');
+            background-size: cover;
+            background-attachment: fixed;
+            color: #333;
+            margin: 0;
+            padding: 0; /* Eliminamos el padding del body */
+            display: flex;
+            /* CAMBIO CLAVE 1: Justificamos el contenido a la izquierda */
+            justify-content: flex-start; 
+            align-items: flex-start;
+            min-height: 100vh;
+        }
+        .chat-container {
+            background-color: rgba(255, 255, 255, 0.9);
+            border-radius: 10px;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+            /* CAMBIO CLAVE 2: Establecemos el tamaño para ocupar la mitad izquierda */
+            width: 45%; 
+            max-width: 600px; /* Reducimos el máximo para dejar más espacio al fondo */
+            padding: 25px;
+            box-sizing: border-box;
+            margin-top: 50px;
+            /* CAMBIO CLAVE 3: Añadimos margen a la izquierda (opcional, para centrarlo visualmente) */
+            margin-left: 5%; 
+            /* Hacemos que la altura se ajuste al contenido, o puedes poner height: 90vh; */
+            height: auto; 
+        }
+        h1 {
+            color: #6a0dad;
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        .chat-log {
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            padding: 15px;
+            max-height: 400px;
+            overflow-y: auto;
+            margin-bottom: 20px;
+            background-color: #f9f9f9;
+        }
+        .user-message, .artemisia-message {
+            margin-bottom: 10px;
+            padding: 8px 12px;
+            border-radius: 8px;
+            max-width: 80%;
+        }
+        .user-message {
+            background-color: #e6e6ff;
+            margin-left: auto;
+            text-align: right;
+        }
+        .artemisia-message {
+            background-color: #fff0e6;
+            margin-right: auto;
+            text-align: left;
+        }
+        .message-image {
+            max-width: 100%;
+            height: auto;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+            margin-top: 10px;
+        }
+        .input-area {
+            display: flex;
+            gap: 10px;
+        }
+        #userInput {
+            flex-grow: 1;
+            padding: 12px;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+            font-size: 16px;
+        }
+        #sendButton {
+            background-color: #6a0dad;
+            color: white;
+            border: none;
+            padding: 12px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: background-color 0.3s ease;
+        }
+        #sendButton:hover {
+            background-color: #4b0082;
+        }
+        #loading {
+            text-align: center;
+            margin-top: 10px;
+            color: #6a0dad;
+            font-style: italic;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="chat-container">
+        <h1>Diálogo con Lucía de los Álamos</h1>
+        <div class="chat-log" id="chatLog">
+            <div class="artemisia-message">
+                Saludos, alma curiosa. ¿Qué preguntas tenéis para Lucía?
+            </div>
+        </div>
+        <div class="input-area">
+            <input type="text" id="userInput" placeholder="Escribe tu pregunta aquí...">
+            <button id="sendButton">Enviar</button>
+        </div>
+        <div id="loading">Lucía está reflexionando...</div>
+    </div>
+
+    <script>
+        // ¡¡¡CAMBIA ESTA URL POR LA "Test URL" DE TU NODO WEBHHOOK DE N8N!!!
+        const N8N_WEBHOOK_URL = 'TU_WEBHOOK_URL_DE_N8N_AQUI'; 
+
+        const chatLog = document.getElementById('chatLog');
+        const userInput = document.getElementById('userInput');
+        const sendButton = document.getElementById('sendButton');
+        const loadingDiv = document.getElementById('loading');
+
+        sendButton.addEventListener('click', sendMessage);
+        userInput.addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                sendMessage();
+            }
+        });
+
+        async function sendMessage() {
+            const message = userInput.value.trim();
+            if (!message) return;
+
+            addMessageToLog(message, 'user');
+            userInput.value = '';
+            sendButton.disabled = true;
+            loadingDiv.style.display = 'block';
+
+            try {
+                const response = await fetch(N8N_WEBHOOK_URL, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ consulta: message }) 
+                });
+
+                if (!response.ok) {
+                    throw new Error(`Error HTTP: ${response.status}`);
+                }
+
+                const data = await response.json();
+                
+                // Asumiendo que n8n devuelve { mensaje: "...", imagen_url: "..." }
+                addMessageToLog(data.mensaje, 'artemisia', data.imagen_url);
+
+            } catch (error) {
+                console.error('Error al comunicarse con n8n:', error);
+                addMessageToLog('Disculpad, un duende ha mordisqueado el cableado de mi máquina de ideas. No puedo responder ahora.', 'artemisia');
+            } finally {
+                sendButton.disabled = false;
+                loadingDiv.style.display = 'none';
+                chatLog.scrollTop = chatLog.scrollHeight;
+            }
+        }
+
+        function addMessageToLog(text, sender, imageUrl = null) {
+            const messageDiv = document.createElement('div');
+            messageDiv.classList.add(sender + '-message');
+            messageDiv.textContent = text;
+            chatLog.appendChild(messageDiv);
+
+            if (imageUrl) {
+                const imageElement = document.createElement('img');
+                imageElement.src = imageUrl;
+                imageElement.classList.add('message-image');
+                chatLog.appendChild(imageElement);
+            }
+            chatLog.scrollTop = chatLog.scrollHeight;
+        }
+    </script>
+</body>
+</html>
